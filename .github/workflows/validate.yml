@@ -1,0 +1,89 @@
+name: Validate Playbooks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate-skills:
+    name: Validate SKILL.md files
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Validate SKILL.md frontmatter
+        run: python .github/scripts/validate_skills.py
+
+      - name: Check all expected SKILL.md files exist
+        run: |
+          STACKS=("nestjs" "nextjs" "springboot-kotlin")
+          TYPES=("linting" "review")
+          MISSING=()
+
+          for type in "${TYPES[@]}"; do
+            for stack in "${STACKS[@]}"; do
+              FILE="${type}/${stack}/SKILL.md"
+              if [ ! -f "$FILE" ]; then
+                MISSING+=("$FILE")
+              fi
+            done
+          done
+
+          if [ ${#MISSING[@]} -ne 0 ]; then
+            echo "❌ Missing SKILL.md files:"
+            for f in "${MISSING[@]}"; do echo "  - $f"; done
+            exit 1
+          else
+            echo "✅ All expected SKILL.md files present"
+          fi
+
+      - name: Check all expected CHECKLIST.md files exist
+        run: |
+          STACKS=("nestjs" "nextjs" "springboot-kotlin")
+          MISSING=()
+
+          for stack in "${STACKS[@]}"; do
+            FILE="checklists/${stack}/CHECKLIST.md"
+            if [ ! -f "$FILE" ]; then
+              MISSING+=("$FILE")
+            fi
+          done
+
+          if [ ${#MISSING[@]} -ne 0 ]; then
+            echo "❌ Missing CHECKLIST.md files:"
+            for f in "${MISSING[@]}"; do echo "  - $f"; done
+            exit 1
+          else
+            echo "✅ All expected CHECKLIST.md files present"
+          fi
+
+  markdown-lint:
+    name: Markdown lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install markdownlint-cli
+        run: npm install -g markdownlint-cli
+
+      - name: Run markdownlint
+        run: markdownlint "**/*.md" --ignore node_modules --config .markdownlint.json
